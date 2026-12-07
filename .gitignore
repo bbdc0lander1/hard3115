@@ -1,0 +1,9 @@
+# Blender backups & OS junk
+*.blend1
+*.blend2
+Thumbs.db
+.DS_Store
+desktop.ini
+*.log
+.vscode/
+.idea/
