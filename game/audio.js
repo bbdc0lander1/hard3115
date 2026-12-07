@@ -140,7 +140,8 @@
       const tracks = {
         beat_base: { tempo: 210, notes: [55, 0, 55, 65.4, 55, 0, 73.4, 61.7], wave: 'sawtooth', kick: 95 },
         beat_acid: { tempo: 175, notes: [110, 146.8, 110, 164.8, 130.8, 110, 196, 146.8], wave: 'square', kick: 115 },
-        beat_bigmuk: { tempo: 240, notes: [41.2, 41.2, 0, 49, 41.2, 55, 41.2, 36.7], wave: 'sawtooth', kick: 70 }
+        beat_bigmuk: { tempo: 240, notes: [41.2, 41.2, 0, 49, 41.2, 55, 41.2, 36.7], wave: 'sawtooth', kick: 70 },
+        beat_atlantis: { tempo: 195, notes: [130.8, 164.8, 196, 246.9, 196, 164.8, 146.8, 196], wave: 'triangle', kick: 82 }
       };
       const tr = tracks[this.raveTrack] || tracks.beat_base;
       this.raveTimer = setInterval(() => {
