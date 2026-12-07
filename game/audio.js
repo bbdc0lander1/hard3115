@@ -6,7 +6,8 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
-      this.raveOn = false;
+      this.raveOn = true;
+      this.raveTrack = 'beat_base';
       this.raveTimer = null;
       this.step = 0;
     }
@@ -119,6 +120,14 @@
       return this.muted;
     }
 
+    setRaveTrack(trackId) {
+      this.raveTrack = trackId || 'beat_base';
+      if (this.raveOn) {
+        this.stopRave();
+        this.toggleRave();
+      }
+    }
+
     toggleRave() {
       if (this.raveOn) {
         this.stopRave();
@@ -128,18 +137,23 @@
       this.ensure();
       this.raveOn = true;
       this.step = 0;
-      const bassPattern = [55, 0, 55, 65.4, 55, 0, 73.4, 61.7];
+      const tracks = {
+        beat_base: { tempo: 210, notes: [55, 0, 55, 65.4, 55, 0, 73.4, 61.7], wave: 'sawtooth', kick: 95 },
+        beat_acid: { tempo: 175, notes: [110, 146.8, 110, 164.8, 130.8, 110, 196, 146.8], wave: 'square', kick: 115 },
+        beat_bigmuk: { tempo: 240, notes: [41.2, 41.2, 0, 49, 41.2, 55, 41.2, 36.7], wave: 'sawtooth', kick: 70 }
+      };
+      const tr = tracks[this.raveTrack] || tracks.beat_base;
       this.raveTimer = setInterval(() => {
         if (!this.raveOn || this.muted) return;
-        const f = bassPattern[this.step % bassPattern.length];
+        const f = tr.notes[this.step % tr.notes.length];
         if (f > 0) {
-          this.tone(f, 0.17, 'sawtooth', 0.04, f * 0.72);
+          this.tone(f, 0.16, tr.wave, 0.04, f * 0.74);
         }
         if (this.step % 2 === 0) {
-          this.tone(95, 0.07, 'sine', 0.09, 38);
+          this.tone(tr.kick, 0.08, 'sine', 0.095, 36);
         }
         this.step++;
-      }, 210);
+      }, tr.tempo);
       return true;
     }
 

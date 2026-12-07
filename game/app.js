@@ -32,7 +32,13 @@
     achievements: [],
     daily: { date: getTodayKey(), turbine: false, oracle: false, tactics: false, trioRewarded: false },
     dailyStreak: 0,
-    lastDailyCompleteDate: null
+    lastDailyCompleteDate: null,
+    ownedShop: ['theme_neon', 'beat_base'],
+    activeTheme: 'theme_neon',
+    activeBeat: 'beat_base',
+    minerLevel: 0,
+    consumables: { extra_probe: 0, extra_slot: 0 },
+    shopBought: false
   });
 
   function loadSave() {
@@ -86,6 +92,7 @@
     oLost: false,
     oWon: false,
     oProcTier: 2,
+    oBonusRounds: 0,
 
     // Tactics session
     xAct: 1,
@@ -114,7 +121,8 @@
     uTargetBuf: 'MAIN',
     uTimeline: null,
     uTick: 0,
-    uPlayTimer: null
+    uPlayTimer: null,
+    uBonusMain: 0
   };
 
   // ---------- SCORE, PROFILE & ACHIEVEMENTS ----------
@@ -174,7 +182,8 @@
       gur_1000: app.save.gur >= 1000,
       iq_3115: prof.iqScore >= 3115,
       uh_1: prof.uCount >= 1,
-      uh_all: prof.uCount >= 8
+      uh_all: prof.uCount >= 8,
+      shop_buyer: !!app.save.shopBought
     };
 
     const newlyUnlocked = [];
@@ -186,6 +195,11 @@
       }
     }
     return newlyUnlocked;
+  }
+
+  function applyShopPrefs() {
+    document.body.dataset.theme = app.save.activeTheme || 'theme_neon';
+    AUDIO.setRaveTrack(app.save.activeBeat || 'beat_base');
   }
 
   function rewardWin(pillar, id, isProcedural, isDaily, stars, insightId) {
@@ -207,21 +221,26 @@
       }
     }
 
+    const mult = 1 + (app.save.minerLevel || 0) * 0.25;
+
     if (!isProcedural && !isDaily) {
       const mapKey = pillar === 'turbine' ? 'turbineDone' : pillar === 'oracle' ? 'oracleDone' : pillar === 'tactics' ? 'tacticsDone' : pillar === 'ultra' ? 'ultraDone' : 'metaDone';
       if (!app.save[mapKey]) app.save[mapKey] = {};
       if (pillar === 'ultra') gurGain = 200;
       const prev = app.save[mapKey][id];
-      if (!prev) app.save.gur += gurGain;
-      else if (stars > (prev.stars || 1)) {
-        gurGain = 25;
-        app.save.gur += 25;
+      if (!prev) {
+        gurGain = Math.round(gurGain * mult);
+        app.save.gur += gurGain;
+      } else if (stars > (prev.stars || 1)) {
+        gurGain = Math.round(25 * mult);
+        app.save.gur += gurGain;
       } else {
-        gurGain = 10;
-        app.save.gur += 10;
+        gurGain = Math.round(10 * mult);
+        app.save.gur += gurGain;
       }
       app.save[mapKey][id] = { stars: Math.max(stars, prev ? prev.stars : 0) };
     } else {
+      gurGain = Math.round(gurGain * mult);
       app.save.procClears[pillar] = (app.save.procClears[pillar] || 0) + 1;
       app.save.gur += gurGain;
     }
@@ -400,7 +419,24 @@
           </button>
         </div>
       </div>
+
+      <div class="card">
+        <div style="display:flex; gap:12px; align-items:center;">
+          <img class="avatar" src="${LORE.CHARACTERS.max.img}" alt="Макс" />
+          <div style="flex:1;">
+            <span class="tag gold">🛒 ЧЁРНЫЙ РЫНОК GUR</span>
+            <div class="h2" style="margin-top:4px;">Лавка Макса (баланс: ${app.save.gur} ₿)</div>
+            <div class="muted small">Асик-фермы (+% к доходу), сенсоры анализа, козыри, синт-биты и темы подвала!</div>
+          </div>
+          <button class="btn btn-gold" id="btnHubMarket">Открыть</button>
+        </div>
+      </div>
     `;
+
+    root.querySelector('#btnHubMarket').addEventListener('click', () => {
+      app.codexTab = 'market';
+      setTab('codex');
+    });
 
     root.querySelectorAll('[data-go]').forEach(el => {
       el.addEventListener('click', () => setTab(el.dataset.go));
@@ -742,6 +778,7 @@
     app.oAttemptsLeft = 2;
     app.oLost = false;
     app.oWon = false;
+    app.oBonusRounds = 0;
   }
 
   function renderOracle(root) {
@@ -827,7 +864,12 @@
           `;
         }).join('');
 
-    const roundsLeft = c.maxRounds - app.oHistory.length;
+    const roundsLeft = (c.maxRounds + app.oBonusRounds) - app.oHistory.length;
+    const hasSensor = (app.save.ownedShop || []).includes('max_sensor');
+    const sensorCount = hasSensor
+      ? (app.oHistory.length > 0 ? app.oHistory[app.oHistory.length - 1].afterCount : totalWorlds)
+      : null;
+    const extraProbes = (app.save.consumables && app.save.consumables.extra_probe) || 0;
 
     root.innerHTML = `
       <div class="act-tabs">${actTabs}</div>
@@ -867,7 +909,13 @@
                 🔓 Взломать [${app.oHyp.join('')}]
               </button>
             </div>
-            <div class="small muted" style="margin-top:6px;">Попыток взлома: ${app.oAttemptsLeft} • Тап по закону зачёркивает его</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; gap:6px; flex-wrap:wrap;">
+              <span class="small muted">Попыток взлома: ${app.oAttemptsLeft} • Тап по закону зачёркивает его</span>
+              <div class="btn-row">
+                ${hasSensor ? `<span class="tag">📡 Осталось миров: ${sensorCount}/${totalWorlds}</span>` : ''}
+                ${extraProbes > 0 && !app.oWon && !app.oLost ? `<button class="btn btn-sm" id="btnUseProbe">🍫 +1 Ход (${extraProbes})</button>` : ''}
+              </div>
+            </div>
           </div>
 
           <div class="card">
@@ -974,6 +1022,18 @@
       });
     });
 
+    const useProbeBtn = root.querySelector('#btnUseProbe');
+    if (useProbeBtn) {
+      useProbeBtn.addEventListener('click', () => {
+        if ((app.save.consumables?.extra_probe || 0) <= 0) return;
+        app.save.consumables.extra_probe--;
+        app.oBonusRounds++;
+        persistSave();
+        AUDIO.place();
+        render();
+      });
+    }
+
     root.querySelector('#btnProbe').addEventListener('click', () => {
       if (app.oSelectedOracles.length === 0) { AUDIO.deny(); return; }
       const res = ORACLE.evaluateProbe(c, app.oHistory, app.oHyp, app.oSelectedOracles);
@@ -1023,7 +1083,7 @@
             <div style="text-align:center;">
               <img class="avatar avatar-lg" src="${LORE.CHARACTERS.ramm.img}" alt="Рамм" />
               <div class="h1" style="margin-top:8px;">РАММ ЗАКРЫЛА ДОСТУП!</div>
-              <p class="muted">Неверный код. Правильный ответ: <strong>[${c.secret.join(' · ')}]</strong>.</p>
+              <p class="muted">Неверный код. Терминал сброшен — проверь законы Оракулов и попробуй заново без угадывания!</p>
               <button class="btn btn-primary" style="width:100%;" id="mRetryO">Попробовать заново</button>
             </div>
           `);
@@ -1646,13 +1706,87 @@
 
     const subTabs = [
       { id: 'radar', lbl: `📊 Профиль & Ачивки (${app.save.achievements.length}/${LORE.ACHIEVEMENTS.length})` },
+      { id: 'market', lbl: `🛒 Рынок GUR (${app.save.gur} ₿)` },
       { id: 'insights', lbl: `💡 Принципы (${app.save.unlockedInsights.length}/${LORE.INSIGHTS.length})` },
       { id: 'chars', lbl: '👥 Персонажи (16)' },
       { id: 'artifacts', lbl: '🧨 Артефакты (10)' }
     ].map(t => `<button class="lvl-chip ${app.codexTab === t.id ? 'active' : ''}" data-ctab="${t.id}">${t.lbl}</button>`).join('');
 
     let bodyHtml = '';
-    if (app.codexTab === 'radar') {
+    if (app.codexTab === 'market') {
+      const minerLv = app.save.minerLevel || 0;
+      const owned = app.save.ownedShop || [];
+      const cardsHtml = LORE.SHOP_ITEMS.map(it => {
+        let statusBtn = '';
+        let badge = `<span class="tag gold">${it.price} GUR</span>`;
+        if (it.kind === 'miner') {
+          const nextCost = it.price * (minerLv + 1);
+          badge = `<span class="tag gold">Ур. ${minerLv}/${it.maxLevel}</span>`;
+          if (minerLv >= it.maxLevel) {
+            statusBtn = `<button class="btn btn-sm" disabled>МАКС. УР.</button>`;
+          } else {
+            statusBtn = `<button class="btn btn-sm btn-gold" data-buy="${it.id}" ${app.save.gur < nextCost ? 'disabled' : ''}>Улучшить (${nextCost} ₿)</button>`;
+          }
+        } else if (it.kind === 'consumable') {
+          const cnt = (app.save.consumables && app.save.consumables[it.id]) || 0;
+          badge = `<span class="tag">В запасе: ${cnt}</span>`;
+          statusBtn = `<button class="btn btn-sm btn-gold" data-buy="${it.id}" ${app.save.gur < it.price ? 'disabled' : ''}>Купить (${it.price} ₿)</button>`;
+        } else if (it.kind === 'theme') {
+          const isOwned = owned.includes(it.id);
+          const isActive = app.save.activeTheme === it.id;
+          if (isOwned) {
+            statusBtn = `<button class="btn btn-sm ${isActive ? 'btn-primary' : ''}" data-equip-theme="${it.id}">${isActive ? '✓ Активна' : 'Включить'}</button>`;
+          } else {
+            statusBtn = `<button class="btn btn-sm btn-gold" data-buy="${it.id}" ${app.save.gur < it.price ? 'disabled' : ''}>Купить (${it.price} ₿)</button>`;
+          }
+        } else if (it.kind === 'beat') {
+          const isOwned = owned.includes(it.id);
+          const isActive = app.save.activeBeat === it.id;
+          if (isOwned) {
+            statusBtn = `<button class="btn btn-sm ${isActive ? 'btn-pink' : ''}" data-equip-beat="${it.id}">${isActive ? '🎧 Играет' : 'Выбрать'}</button>`;
+          } else {
+            statusBtn = `<button class="btn btn-sm btn-gold" data-buy="${it.id}" ${app.save.gur < it.price ? 'disabled' : ''}>Купить (${it.price} ₿)</button>`;
+          }
+        } else {
+          const isOwned = owned.includes(it.id);
+          statusBtn = isOwned
+            ? `<span class="tag green">✓ Активно</span>`
+            : `<button class="btn btn-sm btn-gold" data-buy="${it.id}" ${app.save.gur < it.price ? 'disabled' : ''}>Купить (${it.price} ₿)</button>`;
+        }
+
+        return `
+          <div class="oracle-card">
+            <div style="font-size:1.6rem;">${it.icon}</div>
+            <div style="flex:1;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                <strong class="small">${it.name}</strong>
+                ${badge}
+              </div>
+              <div class="muted small" style="margin:4px 0 8px;">${it.desc}</div>
+              <div class="btn-row">${statusBtn}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const baseThemeBtn = `<button class="btn btn-sm ${(app.save.activeTheme || 'theme_neon') === 'theme_neon' ? 'btn-primary' : ''}" data-equip-theme="theme_neon">🌀 Базовая тема</button>`;
+      const baseBeatBtn = `<button class="btn btn-sm ${(app.save.activeBeat || 'beat_base') === 'beat_base' ? 'btn-pink' : ''}" data-equip-beat="beat_base">🎧 Базовый бит</button>`;
+
+      bodyHtml = `
+        <div class="card">
+          <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+            <img class="avatar" src="${LORE.CHARACTERS.max.img}" alt="Макс" />
+            <div>
+              <span class="tag gold">Даркнет Подвала 3115 • Баланс: ${app.save.gur} GUR</span>
+              <div class="h2" style="margin-top:4px;">Чёрный Рынок Макса</div>
+              <div class="muted small">${LORE.CHARACTERS.max.quote}</div>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-bottom:10px;">${baseThemeBtn}${baseBeatBtn}</div>
+          <div class="oracle-cards">${cardsHtml}</div>
+        </div>
+      `;
+    } else if (app.codexTab === 'radar') {
       const achsHtml = LORE.ACHIEVEMENTS.map(a => {
         const has = app.save.achievements.includes(a.id);
         return `
@@ -1760,6 +1894,60 @@
       b.addEventListener('click', () => { AUDIO.click(); app.codexTab = b.dataset.ctab; render(); });
     });
 
+    root.querySelectorAll('[data-buy]').forEach(b => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.buy;
+        const item = LORE.SHOP_ITEMS.find(x => x.id === id);
+        if (!item) return;
+        if (item.kind === 'miner') {
+          const lv = app.save.minerLevel || 0;
+          const cost = item.price * (lv + 1);
+          if (lv >= item.maxLevel || app.save.gur < cost) { AUDIO.deny(); return; }
+          app.save.gur -= cost;
+          app.save.minerLevel = lv + 1;
+        } else if (item.kind === 'consumable') {
+          if (app.save.gur < item.price) { AUDIO.deny(); return; }
+          app.save.gur -= item.price;
+          if (!app.save.consumables) app.save.consumables = { extra_probe: 0, extra_slot: 0 };
+          app.save.consumables[id] = (app.save.consumables[id] || 0) + 1;
+        } else {
+          if (app.save.gur < item.price || (app.save.ownedShop || []).includes(id)) { AUDIO.deny(); return; }
+          app.save.gur -= item.price;
+          if (!app.save.ownedShop) app.save.ownedShop = ['theme_neon', 'beat_base'];
+          app.save.ownedShop.push(id);
+          if (item.kind === 'theme') app.save.activeTheme = id;
+          if (item.kind === 'beat') app.save.activeBeat = id;
+        }
+        app.save.shopBought = true;
+        checkAchievements();
+        applyShopPrefs();
+        persistSave();
+        updateHeader();
+        AUDIO.win();
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-equip-theme]').forEach(b => {
+      b.addEventListener('click', () => {
+        app.save.activeTheme = b.dataset.equipTheme;
+        applyShopPrefs();
+        persistSave();
+        AUDIO.click();
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-equip-beat]').forEach(b => {
+      b.addEventListener('click', () => {
+        app.save.activeBeat = b.dataset.equipBeat;
+        applyShopPrefs();
+        persistSave();
+        AUDIO.click();
+        render();
+      });
+    });
+
     const resetBtn = root.querySelector('#btnResetSave');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
@@ -1791,12 +1979,16 @@
     const ch = ULTRA.CAMPAIGN[idx];
     app.uTimeline = ULTRA.runSimulation(ch, [], [], 1).timeline;
     app.uTick = 0;
+    app.uBonusMain = 0;
   }
 
   function renderUltra(root) {
     const ch = ULTRA.CAMPAIGN[app.uIdx];
+    const maxMainEff = ch.maxMain + (app.uBonusMain || 0);
     const s = app.uTimeline[Math.min(app.uTick, app.uTimeline.length - 1)];
     const char = LORE.CHARACTERS[ch.character || 'bigmuk'];
+    const hasUhRadar = (app.save.ownedShop || []).includes('uh_radar');
+    const extraSlots = (app.save.consumables && app.save.consumables.extra_slot) || 0;
 
     const chips = ULTRA.CAMPAIGN.map((c, i) => {
       const done = !!(app.save.ultraDone && app.save.ultraDone[c.id]);
@@ -1836,6 +2028,10 @@
           }
         }
         if (smk > 0 && !isBot && !ent) inner += `<span class="cell-top-badge" style="color:var(--cyan);">💨${smk}</span>`;
+        if (hasUhRadar && s.tick % 2 === 1) {
+          const nextKostyuk = s.entities.some(kEnt => kEnt.hp > 0 && kEnt.kind === 'kostyuk' && (Math.abs(kEnt.r - r) + Math.abs(kEnt.c - c) === 1));
+          if (nextKostyuk) inner += `<span class="cell-top-badge" style="color:var(--pink);">⚡ЧЁТ</span>`;
+        }
         cellsHtml += `<div class="${cls}">${inner}</div>`;
       }
     }
@@ -1913,11 +2109,11 @@
           </div>
 
           <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <button class="btn btn-sm ${app.uTargetBuf === 'MAIN' ? 'btn-primary' : ''}" data-ubuf="MAIN">MAIN (${app.uMain.length}/${ch.maxMain})</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm ${app.uTargetBuf === 'MAIN' ? 'btn-primary' : ''}" data-ubuf="MAIN">MAIN (${app.uMain.length}/${maxMainEff})</button>
               <div class="btn-row">Повтор: ${repBtns}</div>
             </div>
-            <div class="prog-slots">${renderSlotRow(app.uMain, ch.maxMain, 'MAIN')}</div>
+            <div class="prog-slots">${renderSlotRow(app.uMain, maxMainEff, 'MAIN')}</div>
 
             ${ch.maxF1 > 0 ? `
               <div style="display:flex; justify-content:space-between; align-items:center; margin:8px 0 6px;">
@@ -1927,6 +2123,7 @@
             ` : ''}
 
             <div class="btn-row" style="margin-top:10px;">${opButtons}</div>
+            ${extraSlots > 0 && app.uBonusMain === 0 ? `<button class="btn btn-sm" style="margin-top:8px;" id="btnUseSlot">🩹 +1 Слот MAIN (${extraSlots})</button>` : ''}
             <button class="btn btn-pink" style="width:100%; margin-top:10px;" id="btnUhRun" ${app.uMain.length === 0 ? 'disabled' : ''}>
               ▶ ЗАПУСТИТЬ АЛГОРИТМ
             </button>
@@ -1951,7 +2148,7 @@
           if (op === 'F1' || app.uF1.length >= ch.maxF1) { AUDIO.deny(); return; }
           app.uF1.push(op);
         } else {
-          if (app.uMain.length >= ch.maxMain) { AUDIO.deny(); return; }
+          if (app.uMain.length >= maxMainEff) { AUDIO.deny(); return; }
           app.uMain.push(op);
         }
         AUDIO.place();
@@ -1967,6 +2164,18 @@
         render();
       });
     });
+    const useSlotBtn = root.querySelector('#btnUseSlot');
+    if (useSlotBtn) {
+      useSlotBtn.addEventListener('click', () => {
+        if ((app.save.consumables?.extra_slot || 0) <= 0 || app.uBonusMain > 0) return;
+        app.save.consumables.extra_slot--;
+        app.uBonusMain = 1;
+        persistSave();
+        AUDIO.place();
+        render();
+      });
+    }
+
     root.querySelector('#btnUhClear').addEventListener('click', () => {
       stopUltraPlayback();
       app.uMain = [];
@@ -2052,6 +2261,7 @@
     loadTacticsLevel(0);
     loadMetaLevel(0);
     loadUltraChamber(0);
+    applyShopPrefs();
     updateHeader();
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -2060,6 +2270,10 @@
 
     document.getElementById('btnHomeLogo').addEventListener('click', () => setTab('hub'));
     document.getElementById('btnUltraTop').addEventListener('click', () => setTab('ultra'));
+    document.getElementById('btnMarketTop').addEventListener('click', () => {
+      app.codexTab = 'market';
+      setTab('codex');
+    });
 
     document.getElementById('btnMute').addEventListener('click', () => {
       const m = AUDIO.toggleMute();

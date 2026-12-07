@@ -17,6 +17,36 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 
+body[data-theme="theme_reactor"] {
+  --bg: #0c070a;
+  --bg-panel: #180f14;
+  --bg-card: #22141b;
+  --bg-elev: #2d1a24;
+  --cyan: #fb7185;
+  --pink: #f59e0b;
+  --border-glow: rgba(251, 113, 133, 0.45);
+}
+
+body[data-theme="theme_atlantis"] {
+  --bg: #050d10;
+  --bg-panel: #0b1920;
+  --bg-card: #10232d;
+  --bg-elev: #16303d;
+  --cyan: #2dd4bf;
+  --pink: #38bdf8;
+  --border-glow: rgba(45, 212, 191, 0.45);
+}
+
+body[data-theme="theme_gold"] {
+  --bg: #090806;
+  --bg-panel: #15120c;
+  --bg-card: #1e1910;
+  --bg-elev: #292215;
+  --cyan: #fbbf24;
+  --pink: #f97316;
+  --border-glow: rgba(251, 191, 36, 0.5);
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -123,7 +153,11 @@ button {
   color: var(--gold);
   font-weight: 800;
   font-size: 0.8rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
 }
+.gur-pill:hover { background: rgba(251, 191, 36, 0.22); }
+.gur-pill:active { transform: scale(0.95); }
 
 .icon-btn {
   width: 38px;
