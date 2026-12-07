@@ -1697,10 +1697,10 @@
           statusBtn = isOwned
             ? `<button class="btn btn-sm ${isActive ? 'btn-primary' : ''}" data-equip-theme="${it.id}">${isActive ? '✓ Активна' : 'Включить'}</button>`
             : `<button class="btn btn-sm btn-gold" data-buy="${it.id}" ${app.save.gur < it.price ? 'disabled' : ''}>Купить (${it.price} ₿)</button>`;
-        } else if (it.kind === 'beat') {
+        } else if (it.kind === 'beat' || it.kind === 'mp3') {
           const isActive = app.save.activeBeat === it.id;
           statusBtn = isOwned
-            ? `<button class="btn btn-sm ${isActive ? 'btn-pink' : ''}" data-equip-beat="${it.id}">${isActive ? '🎧 Играет' : 'Выбрать'}</button>`
+            ? `<button class="btn btn-sm ${isActive ? 'btn-pink' : ''}" data-equip-beat="${it.id}">${isActive ? '🎧 Выбран' : 'Включить'}</button>`
             : `<button class="btn btn-sm btn-gold" data-buy="${it.id}" ${app.save.gur < it.price ? 'disabled' : ''}>Купить (${it.price} ₿)</button>`;
         } else if (it.kind === 'skin') {
           const isActive = app.save.activeSkin === it.id;
@@ -1885,7 +1885,14 @@
         if (!app.save.ownedShop) app.save.ownedShop = ['theme_neon', 'beat_base', 'skin_default'];
         app.save.ownedShop.push(id);
         if (item.kind === 'theme') app.save.activeTheme = id;
-        if (item.kind === 'beat') app.save.activeBeat = id;
+        if (item.kind === 'beat' || item.kind === 'mp3') {
+          app.save.activeBeat = id;
+          AUDIO.setRaveTrack(id);
+          if (!AUDIO.raveOn) {
+            const on = AUDIO.toggleRave();
+            document.getElementById('btnRave').classList.toggle('active', on);
+          }
+        }
         if (item.kind === 'skin') app.save.activeSkin = id;
         app.save.shopBought = true;
         checkAchievements();
@@ -1920,6 +1927,10 @@
       b.addEventListener('click', () => {
         app.save.activeBeat = b.dataset.equipBeat;
         applyShopPrefs();
+        if (!AUDIO.raveOn) {
+          const on = AUDIO.toggleRave();
+          document.getElementById('btnRave').classList.toggle('active', on);
+        }
         persistSave();
         AUDIO.click();
         render();

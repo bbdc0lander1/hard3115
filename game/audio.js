@@ -6,9 +6,10 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
-      this.raveOn = true;
+      this.raveOn = false;
       this.raveTrack = 'beat_base';
       this.raveTimer = null;
+      this.mp3Audio = null;
       this.step = 0;
     }
 
@@ -121,7 +122,9 @@
     }
 
     setRaveTrack(trackId) {
-      this.raveTrack = trackId || 'beat_base';
+      const next = trackId || 'beat_base';
+      if (this.raveTrack === next) return;
+      this.raveTrack = next;
       if (this.raveOn) {
         this.stopRave();
         this.toggleRave();
@@ -134,8 +137,28 @@
         return false;
       }
       this.muted = false;
-      this.ensure();
       this.raveOn = true;
+
+      const mp3Map = {
+        track_podval: 'game/' + encodeURIComponent('Подвал Пыщ Тыщ.mp3'),
+        track_parade: 'game/' + encodeURIComponent('ПЫЩ-Парад.mp3')
+      };
+
+      if (mp3Map[this.raveTrack]) {
+        if (!this.mp3Audio) {
+          this.mp3Audio = new Audio();
+          this.mp3Audio.loop = true;
+          this.mp3Audio.volume = 0.6;
+        }
+        const srcUrl = mp3Map[this.raveTrack];
+        if (!this.mp3Audio.src.endsWith(srcUrl)) {
+          this.mp3Audio.src = srcUrl;
+        }
+        this.mp3Audio.play().catch(() => {});
+        return true;
+      }
+
+      this.ensure();
       this.step = 0;
       const tracks = {
         beat_base: { tempo: 210, notes: [55, 0, 55, 65.4, 55, 0, 73.4, 61.7], wave: 'sawtooth', kick: 95 },
@@ -163,6 +186,9 @@
       if (this.raveTimer) {
         clearInterval(this.raveTimer);
         this.raveTimer = null;
+      }
+      if (this.mp3Audio) {
+        this.mp3Audio.pause();
       }
     }
   }
